@@ -8,6 +8,7 @@ import { MatchOut, MatchType, SeasonOut } from "@/lib/types";
 import { Nav } from "@/components/Nav";
 import { BeheerNav } from "@/components/BeheerNav";
 import { DartConnectLink, DatumOnbekendBadge, formatMatchDate, LocatieLink } from "@/components/StatusBadge";
+import { usePollingRefresh } from "@/lib/usePollingRefresh";
 
 const TYPE_LABELS: Record<MatchType, string> = {
   COMPETITIE: "Competitie",
@@ -85,6 +86,13 @@ export default function BeheerWedstrijdenPage() {
       await loadMatches(initial);
     });
   }, [user, loading, router, loadMatches]);
+
+  usePollingRefresh(
+    useCallback(() => {
+      loadMatches(seasonFilter).catch(() => {});
+    }, [loadMatches, seasonFilter]),
+    60_000
+  );
 
   function seasonNaam(seasonId: number | null): string {
     if (!seasonId) return "—";

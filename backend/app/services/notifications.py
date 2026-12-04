@@ -36,8 +36,13 @@ def notify_all_players(
                 match_id=match_id,
             )
         )
+    # Met een match_id naar /meldingen?match=<id> sturen: die pagina stuurt
+    # dan meteen door naar de juiste wedstrijd-pagina voor de rol van de
+    # ontvanger (zie frontend/src/app/meldingen/page.tsx) — de rol van de
+    # ontvanger is hier niet bekend, dus die keuze maken we niet hier.
+    push_url = f"/meldingen?match={match_id}" if match_id else "/meldingen"
     for user_id in user_ids:
-        send_push_to_user(db, user_id, title, body, url="/meldingen")
+        send_push_to_user(db, user_id, title, body, url=push_url)
 
 
 def send_response_reminders(db: Session, days_before: int) -> None:
@@ -89,4 +94,4 @@ def send_response_reminders(db: Session, days_before: int) -> None:
                     match_id=match.id,
                 )
             )
-            send_push_to_user(db, player.user_id, title, body, url="/speler")
+            send_push_to_user(db, player.user_id, title, body, url=f"/meldingen?match={match.id}")

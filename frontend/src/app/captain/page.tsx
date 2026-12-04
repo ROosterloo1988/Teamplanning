@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { MatchOut, MatchReminderOut } from "@/lib/types";
 import { Nav } from "@/components/Nav";
 import { formatMatchDate, DartConnectLink, DatumOnbekendBadge } from "@/components/StatusBadge";
+import { usePollingRefresh } from "@/lib/usePollingRefresh";
 
 export default function CaptainMatchesPage() {
   const { user, loading } = useAuth();
@@ -15,6 +16,15 @@ export default function CaptainMatchesPage() {
   const [matches, setMatches] = useState<MatchOut[]>([]);
   const [reminders, setReminders] = useState<MatchReminderOut[]>([]);
   const [fetching, setFetching] = useState(true);
+
+  const load = useCallback(async () => {
+    const [matchesData, remindersData] = await Promise.all([
+      api.get<MatchOut[]>("/matches?upcoming_only=true"),
+      api.get<MatchReminderOut[]>("/matches/reminders"),
+    ]);
+    setMatches(matchesData);
+    setReminders(remindersData);
+  }, []);
 
   useEffect(() => {
     if (loading) return;
@@ -26,16 +36,15 @@ export default function CaptainMatchesPage() {
       router.replace("/speler");
       return;
     }
-    Promise.all([
-      api.get<MatchOut[]>("/matches?upcoming_only=true"),
-      api.get<MatchReminderOut[]>("/matches/reminders"),
-    ])
-      .then(([matchesData, remindersData]) => {
-        setMatches(matchesData);
-        setReminders(remindersData);
-      })
-      .finally(() => setFetching(false));
-  }, [user, loading, router]);
+    load().finally(() => setFetching(false));
+  }, [user, loading, router, load]);
+
+  usePollingRefresh(
+    useCallback(() => {
+      load().catch(() => {});
+    }, [load]),
+    60_000
+  );
 
   if (loading || fetching) {
     return <div className="py-10 text-center text-gray-400">Laden...</div>;

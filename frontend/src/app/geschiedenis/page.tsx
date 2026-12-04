@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { LineupOut, MatchOut, SeasonOut } from "@/lib/types";
 import { Nav } from "@/components/Nav";
 import { DartConnectLink, formatMatchDate, LocatieLink } from "@/components/StatusBadge";
+import { usePollingRefresh } from "@/lib/usePollingRefresh";
 
 export default function GeschiedenisPage() {
   const { user, loading } = useAuth();
@@ -44,6 +45,13 @@ export default function GeschiedenisPage() {
       })
       .finally(() => setFetching(false));
   }, [user, loading, router, loadMatches]);
+
+  usePollingRefresh(
+    useCallback(() => {
+      loadMatches(seasonFilter).catch(() => {});
+    }, [loadMatches, seasonFilter]),
+    60_000
+  );
 
   async function handleFilterChange(value: string) {
     setSeasonFilter(value);
