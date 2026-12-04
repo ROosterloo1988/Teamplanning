@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { NotificationOut } from "@/lib/types";
 import { Nav } from "@/components/Nav";
 import { PushToggle } from "@/components/PushToggle";
+import { matchDestination } from "@/lib/notifications";
 
 function formatTimestamp(iso: string): string {
   return new Date(iso).toLocaleString("nl-NL", {
@@ -18,8 +19,17 @@ function formatTimestamp(iso: string): string {
 }
 
 export default function MeldingenPage() {
+  return (
+    <Suspense fallback={<div className="py-10 text-center text-gray-400">Laden...</div>}>
+      <MeldingenPageInner />
+    </Suspense>
+  );
+}
+
+function MeldingenPageInner() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [notifications, setNotifications] = useState<NotificationOut[]>([]);
   const [fetching, setFetching] = useState(true);
 
@@ -37,13 +47,29 @@ export default function MeldingenPage() {
     load().finally(() => setFetching(false));
   }, [user, loading, router]);
 
+  // Komt van een pushmelding: die wijst altijd hierheen (de backend kent de
+  // rol van de ontvanger niet), wij sturen meteen door naar de juiste
+  // wedstrijd-pagina voor deze gebruiker.
+  useEffect(() => {
+    if (fetching || !user) return;
+    const matchParam = searchParams.get("match");
+    if (!matchParam) return;
+    const matchId = Number(matchParam);
+    if (!Number.isFinite(matchId)) return;
+
+    const toMarkRead = notifications.filter((n) => n.match_id === matchId && !n.read_at);
+    Promise.all(toMarkRead.map((n) => api.post(`/notifications/${n.id}/read`))).finally(() => {
+      router.replace(matchDestination(matchId, user.rol));
+    });
+  }, [fetching, user, notifications, searchParams, router]);
+
   async function handleClick(n: NotificationOut) {
     if (!n.read_at) {
       const updated = await api.post<NotificationOut>(`/notifications/${n.id}/read`);
       setNotifications((prev) => prev.map((x) => (x.id === n.id ? updated : x)));
     }
-    if (n.match_id && (user?.rol === "CAPTAIN" || user?.rol === "BEHEER")) {
-      router.push(`/captain/${n.match_id}`);
+    if (n.match_id) {
+      router.push(matchDestination(n.match_id, user?.rol));
     }
   }
 

@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
+import { usePollingRefresh } from "@/lib/usePollingRefresh";
 import { AvailabilityOut, AvailabilityStatus, LineupOut, MatchOut } from "@/lib/types";
 import { Nav } from "@/components/Nav";
 import {
@@ -25,8 +26,17 @@ interface Row {
 }
 
 export default function SpelerPage() {
+  return (
+    <Suspense fallback={<div className="py-10 text-center text-gray-400">🎯 Laden...</div>}>
+      <SpelerPageInner />
+    </Suspense>
+  );
+}
+
+function SpelerPageInner() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [rows, setRows] = useState<Row[]>([]);
   const [lineups, setLineups] = useState<Map<number, LineupOut>>(new Map());
   const [busy, setBusy] = useState(false);
@@ -34,8 +44,8 @@ export default function SpelerPage() {
   const [error, setError] = useState<string | null>(null);
   const [expandedMatchId, setExpandedMatchId] = useState<number | null>(null);
 
-  const load = useCallback(async () => {
-    setFetching(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setFetching(true);
     setError(null);
     try {
       const [matches, availabilities] = await Promise.all([
@@ -61,7 +71,10 @@ export default function SpelerPage() {
       });
       setLineups(publishedLineups);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Laden van gegevens mislukt");
+      // Een stille achtergrondverversing die mislukt (bv. kortstondig geen
+      // verbinding) mag de al geladen pagina niet vervangen door een
+      // foutmelding — dat is alleen zinvol bij het allereerste laden.
+      if (!silent) setError(err instanceof ApiError ? err.message : "Laden van gegevens mislukt");
     } finally {
       setFetching(false);
     }
@@ -75,6 +88,23 @@ export default function SpelerPage() {
     }
     load();
   }, [user, loading, router, load]);
+
+  usePollingRefresh(useCallback(() => load(true), [load]), 60_000);
+
+  // Vanuit een melding (bv. "opstelling bekend") komt de gebruiker hier met
+  // ?match=<id> — die wedstrijd meteen uitklappen en in beeld scrollen, in
+  // plaats van 'm zelf te laten opzoeken in de lijst.
+  useEffect(() => {
+    if (fetching) return;
+    const matchParam = searchParams.get("match");
+    if (!matchParam) return;
+    const matchId = Number(matchParam);
+    if (!rows.some((row) => row.match.id === matchId)) return;
+
+    setExpandedMatchId(matchId);
+    document.getElementById(`match-${matchId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    router.replace("/speler");
+  }, [fetching, rows, searchParams, router]);
 
   async function setStatus(matchId: number, status: AvailabilityStatus) {
     setBusy(true);
@@ -172,7 +202,7 @@ export default function SpelerPage() {
         {upcoming.map(({ match, availability }) => {
           const matchLineup = lineups.get(match.id);
           return (
-          <li key={match.id}>
+          <li key={match.id} id={`match-${match.id}`}>
             <button
               onClick={() => setExpandedMatchId((id) => (id === match.id ? null : match.id))}
               className="grid w-full grid-cols-[4.5rem_1fr_auto] items-center gap-2 px-4 py-3 text-left text-sm hover:bg-gray-50"
