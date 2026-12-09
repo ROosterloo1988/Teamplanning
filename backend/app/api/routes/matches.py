@@ -75,7 +75,12 @@ def list_matches(
         query = query.filter(or_(Match.datum >= date.today(), Match.datum_onbekend.is_(True)))
     if season_id is not None:
         query = query.filter(Match.season_id == season_id)
-    return query.order_by(Match.datum).all()
+    # Een wedstrijd met een nog onbekende datum heeft als datum-waarde de
+    # achterhaalde, laatst bekende datum staan (zie hierboven) — die mag
+    # niet meetellen als "eerstvolgende wedstrijd" alsof het een echte,
+    # naderende datum is. Dus eerst alle wedstrijden met een echte datum op
+    # volgorde, en pas daarna (ongeacht hun oude datum) de onbekende.
+    return query.order_by(Match.datum_onbekend, Match.datum).all()
 
 
 @router.get("/{match_id}", response_model=MatchOut)

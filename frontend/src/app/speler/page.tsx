@@ -56,7 +56,16 @@ function SpelerPageInner() {
       const byMatch = new Map(availabilities.map((a) => [a.match_id, a]));
       const combined = matches
         .map((match) => ({ match, availability: byMatch.get(match.id) ?? null }))
-        .sort((a, b) => a.match.datum.localeCompare(b.match.datum));
+        .sort((a, b) => {
+          // Een wedstrijd met een nog onbekende datum staat op de
+          // achterhaalde, laatst bekende datum — die mag "rows[0]" (de
+          // eerstvolgende wedstrijd hieronder) niet claimen vóór een
+          // wedstrijd met een echte, naderende datum.
+          if (a.match.datum_onbekend !== b.match.datum_onbekend) {
+            return a.match.datum_onbekend ? 1 : -1;
+          }
+          return a.match.datum.localeCompare(b.match.datum);
+        });
       setRows(combined);
 
       // Een captain kan de opstelling al voor meerdere wedstrijden vooruit
