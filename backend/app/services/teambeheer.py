@@ -36,6 +36,7 @@ from app.models.player import Player
 from app.models.season import Season
 from app.models.teambeheer import TeambeheerConfig
 from app.services.availability import reset_availability
+from app.services.lineups import reset_lineup
 from app.services.notifications import notify_all_players
 
 TEAM_DATUM_RE = re.compile(r"^(\d{2})-(\d{2})-(\d{4})$")
@@ -426,8 +427,10 @@ def sync_team_fixtures(db: Session, config: TeambeheerConfig, season: Season) ->
             if existing and not existing.datum_onbekend:
                 existing.datum_onbekend = True
                 # Eerder gegeven "ja"/"nee" sloeg op de (nu vervallen) datum
-                # en zegt niets over wanneer de wedstrijd straks wél is.
+                # en zegt niets over wanneer de wedstrijd straks wél is. Een
+                # eventuele opstelling net zo min — die gold voor die datum.
                 reset_availability(db, existing.id)
+                reset_lineup(db, existing.id)
                 notify_all_players(
                     db,
                     type_="match_changed",
@@ -475,9 +478,11 @@ def sync_team_fixtures(db: Session, config: TeambeheerConfig, season: Season) ->
                 match.uitteam = uitteam
                 if date_changed:
                     # Een echte datumwijziging maakt eerder gegeven
-                    # beschikbaarheid onbetrouwbaar — die sloeg op de oude
-                    # datum, niet op de nieuwe.
+                    # beschikbaarheid, en een eventuele opstelling, niet
+                    # langer betrouwbaar — die sloegen op de oude datum, niet
+                    # op de nieuwe (wie kon, kan nu misschien niet meer).
                     reset_availability(db, match.id)
+                    reset_lineup(db, match.id)
                 notify_all_players(
                     db,
                     type_="match_changed",
