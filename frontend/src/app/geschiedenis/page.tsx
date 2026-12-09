@@ -24,7 +24,13 @@ export default function GeschiedenisPage() {
     const query = seasonId ? `?season_id=${seasonId}` : "";
     const data = await api.get<MatchOut[]>(`/matches${query}`);
     const today = new Date().toISOString().slice(0, 10);
-    const past = data.filter((m) => m.datum < today).sort((a, b) => b.datum.localeCompare(a.datum));
+    // Een wedstrijd met een nog onbekende datum hoort hier nooit tussen,
+    // ook niet als de laatst bekende (en inmiddels achterhaalde) datum
+    // intussen in het verleden ligt — die wedstrijd is immers nog niet
+    // gespeeld, enkel de nieuwe datum is nog niet bekend.
+    const past = data
+      .filter((m) => m.datum < today && !m.datum_onbekend)
+      .sort((a, b) => b.datum.localeCompare(a.datum));
     setMatches(past);
   }, []);
 

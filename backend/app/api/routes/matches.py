@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_beheer, require_captain
@@ -34,6 +34,11 @@ def match_reminders(days: int | None = None, db: Session = Depends(get_db)):
             Match.datum >= today,
             Match.datum <= today + timedelta(days=window),
             Match.status == MatchStatus.GEPLAND,
+            # Een wedstrijd met een nog onbekende datum heeft de
+            # beschikbaarheid net gereset (zie sync_team_fixtures) — spelers
+            # kunnen daar nog niets zinnigs op reageren, dus geen herinnering
+            # tot er weer een echte datum is.
+            Match.datum_onbekend.is_(False),
         )
         .order_by(Match.datum)
         .all()
@@ -63,7 +68,11 @@ def list_matches(
 ):
     query = db.query(Match)
     if upcoming_only:
-        query = query.filter(Match.datum >= date.today())
+        # Een wedstrijd met een nog onbekende datum (uitgesteld, nieuwe datum
+        # nog niet bekend) hoort hier altijd bij, hoe oud de laatst bekende
+        # (en inmiddels achterhaalde) datum ook is — anders verdwijnt zo'n
+        # wedstrijd stilletjes uit ieders lijst zodra die oude datum voorbij is.
+        query = query.filter(or_(Match.datum >= date.today(), Match.datum_onbekend.is_(True)))
     if season_id is not None:
         query = query.filter(Match.season_id == season_id)
     return query.order_by(Match.datum).all()

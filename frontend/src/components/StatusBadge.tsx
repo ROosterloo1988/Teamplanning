@@ -47,16 +47,28 @@ export function formatMatchDateShort(datum: string): string {
 }
 
 // Een wedstrijd die eerder wel een datum had, kan door Teambeheer weer op
-// "n.n.b." gezet zijn (uitgesteld). De datum-kolom blijft dan op de laatst
-// bekende waarde staan (zie backend), dus overal waar een datum getoond
-// wordt, dit ernaast tonen zodat niemand op een verouderde datum afgaat.
-export function DatumOnbekendBadge() {
+// "n.n.b." gezet zijn (uitgesteld) — de datum-kolom blijft dan op de laatst
+// bekende (en dus achterhaalde) waarde staan, zie backend. Die achterhaalde
+// datum hoort nergens als dé datum getoond te worden: deze twee functies
+// geven in plaats daarvan "datum nog niet bekend" terug.
+export function formatMatchDateOrUnknown(datum: string, datumOnbekend: boolean): string {
+  return datumOnbekend ? "Datum nog niet bekend" : formatMatchDate(datum);
+}
+
+export function formatMatchDateShortOrUnknown(datum: string, datumOnbekend: boolean): string {
+  return datumOnbekend ? "n.n.b." : formatMatchDateShort(datum);
+}
+
+// Toelichting bij een datum die (nog) niet bekend is — `datum` is de laatst
+// bekende, nu achterhaalde waarde, puur ter context (bv. "was 10 december").
+export function DatumOnbekendBadge({ datum }: { datum?: string } = {}) {
   return (
     <span
       className="text-amber-600"
       title="Teambeheer heeft deze wedstrijd uitgesteld; de nieuwe datum is nog niet bekend"
     >
-      ⚠️ datum nog niet bekend
+      ⚠️ nieuwe datum nog niet bekend
+      {datum && <span className="text-gray-400"> (was {formatMatchDate(datum)})</span>}
     </span>
   );
 }

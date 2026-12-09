@@ -12,7 +12,8 @@ import {
   DartConnectLink,
   DatumOnbekendBadge,
   formatMatchDate,
-  formatMatchDateShort,
+  formatMatchDateOrUnknown,
+  formatMatchDateShortOrUnknown,
   LocatieLink,
   StatusDot,
 } from "@/components/StatusBadge";
@@ -136,6 +137,7 @@ function SpelerPageInner() {
   const nextLineup = next ? lineups.get(next.match.id) ?? null : null;
   const showReminder =
     !!next &&
+    !next.match.datum_onbekend &&
     (next.availability?.status ?? "NO_RESPONSE") === "NO_RESPONSE" &&
     daysUntil(next.match.datum) <= REMINDER_DAYS_BEFORE &&
     daysUntil(next.match.datum) >= 0;
@@ -160,10 +162,12 @@ function SpelerPageInner() {
           <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-gray-500">
             Eerstvolgende wedstrijd
           </h2>
-          <p className="mb-3 text-lg font-semibold capitalize">{formatMatchDate(next.match.datum)}</p>
+          <p className="mb-3 text-lg font-semibold capitalize">
+            {formatMatchDateOrUnknown(next.match.datum, next.match.datum_onbekend)}
+          </p>
           {next.match.datum_onbekend && (
             <p className="mb-2 text-sm">
-              <DatumOnbekendBadge />
+              <DatumOnbekendBadge datum={next.match.datum} />
             </p>
           )}
           <p className="text-xl font-bold">{next.match.thuisteam}</p>
@@ -208,8 +212,10 @@ function SpelerPageInner() {
               className="grid w-full grid-cols-[4.5rem_1fr_auto] items-center gap-2 px-4 py-3 text-left text-sm hover:bg-gray-50"
             >
               <span className="whitespace-nowrap text-gray-500">
-                {formatMatchDateShort(match.datum)}
-                {match.datum_onbekend && <span title="Datum nog niet bekend"> ⚠️</span>}
+                {formatMatchDateShortOrUnknown(match.datum, match.datum_onbekend)}
+                {match.datum_onbekend && (
+                  <span title={`Nieuwe datum nog niet bekend (was ${formatMatchDate(match.datum)})`}> ⚠️</span>
+                )}
               </span>
               <span className="min-w-0 truncate">
                 {match.thuisteam} - {match.uitteam}

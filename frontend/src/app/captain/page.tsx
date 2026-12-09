@@ -7,7 +7,12 @@ import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { MatchOut, MatchReminderOut } from "@/lib/types";
 import { Nav } from "@/components/Nav";
-import { formatMatchDate, DartConnectLink, DatumOnbekendBadge } from "@/components/StatusBadge";
+import {
+  formatMatchDate,
+  formatMatchDateOrUnknown,
+  DartConnectLink,
+  DatumOnbekendBadge,
+} from "@/components/StatusBadge";
 import { usePollingRefresh } from "@/lib/usePollingRefresh";
 
 export default function CaptainMatchesPage() {
@@ -77,10 +82,12 @@ export default function CaptainMatchesPage() {
               href={`/captain/${match.id}`}
               className="flex flex-col gap-1 px-4 py-3 hover:bg-gray-50"
             >
-              <span className="text-sm text-gray-500 capitalize">{formatMatchDate(match.datum)}</span>
+              <span className="text-sm text-gray-500 capitalize">
+                {formatMatchDateOrUnknown(match.datum, match.datum_onbekend)}
+              </span>
               {match.datum_onbekend && (
                 <span className="text-xs">
-                  <DatumOnbekendBadge />
+                  <DatumOnbekendBadge datum={match.datum} />
                 </span>
               )}
               <span className="font-medium">
