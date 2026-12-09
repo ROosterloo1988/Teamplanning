@@ -42,6 +42,18 @@ export function Nav() {
             ⚙️
           </Link>
         )}
+        {/* Op iOS (zeker als "Zet op beginscherm" gebruikt is) is er geen
+            trek-naar-beneden-om-te-verversen of browser-herlaadknop — zonder
+            dit heeft iemand daar geen enkele manier om verse gegevens op te
+            halen. */}
+        <button
+          onClick={() => window.location.reload()}
+          className="text-lg"
+          aria-label="Ververs"
+          title="Ververs"
+        >
+          🔄
+        </button>
         <NotificationBell />
         <button onClick={logout} className="whitespace-nowrap text-sm text-gray-500 hover:text-gray-800">
           Uitloggen
