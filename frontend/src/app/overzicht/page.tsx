@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { AvailabilityWithPlayer, LineupOut, MatchOut, SeasonOut } from "@/lib/types";
 import { Nav } from "@/components/Nav";
-import { formatMatchDateShort, StatusDot } from "@/components/StatusBadge";
+import { formatMatchDateShortOrUnknown, StatusDot } from "@/components/StatusBadge";
 
 interface PlayerColumn {
   id: number;
@@ -159,7 +159,9 @@ export default function OverzichtPage() {
             {matches.map((match) => (
               <tr key={match.id}>
                 <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2">
-                  <span className="text-gray-500">{formatMatchDateShort(match.datum)}</span>{" "}
+                  <span className="text-gray-500">
+                    {formatMatchDateShortOrUnknown(match.datum, match.datum_onbekend)}
+                  </span>{" "}
                   {match.thuisteam} - {match.uitteam}
                 </td>
                 {players.map((p) => {
